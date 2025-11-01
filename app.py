@@ -64,7 +64,7 @@ st.markdown(
     unsafe_allow_html=True
 )
 
-st.title("🧠 Next Word Predictor (LSTM)")
+st.title("🤔 Next Word Predictor (LSTM)")
 st.markdown("Type a few words, and the model will predict the next words.")
 
 # User input
