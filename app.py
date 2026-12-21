@@ -1,23 +1,48 @@
+import os
+import pickle
+import numpy as np
 import streamlit as st
 from tensorflow.keras.models import load_model
 from tensorflow.keras.preprocessing.sequence import pad_sequences
-import pickle
-import numpy as np
+from tensorflow.keras.initializers import Orthogonal
 
 # -----------------------------
 # Load model & tokenizer
 # -----------------------------
 @st.cache_resource
 def load_assets():
-    # Load tokenizer
-    with open('tokenizer.pkl', 'rb') as file:
+    with open("tokenizer.pkl", "rb") as file:
         tokenizer = pickle.load(file)
-    # Load Keras model
-    model = load_model('next_word_predictor_model.keras')  # <-- make sure this matches your GitHub filename
+
+    model_path = "next_word_predictor_model.keras"
+    custom_objects = {
+        "Orthogonal": Orthogonal,
+        "OrthogonalInitializer": Orthogonal,
+    }
+
+    try:
+        model = load_model(model_path, compile=False)
+    except Exception:
+        try:
+            model = load_model(
+                model_path,
+                custom_objects=custom_objects,
+                compile=False,
+                safe_mode=False,
+            )
+        except Exception as e:
+            if os.path.exists("model.weights.h5"):
+                # Optional fallback: rebuild architecture if needed and load weights
+                raise RuntimeError(
+                    f"Failed to load {model_path}. Add architecture rebuild for model.weights.h5."
+                ) from e
+            raise
+
     return model, tokenizer
 
+
 model, tokenizer = load_assets()
-MAX_SEQUENCE_LEN = 98  # adjust if your model uses a different sequence length
+MAX_SEQUENCE_LEN = 98
 
 # -----------------------------
 # Prediction function
@@ -27,7 +52,7 @@ def predict_next_words(seed_text, top_k=3):
     if len(token_list) == 0:
         return ["No prediction available"]
 
-    padded = pad_sequences([token_list], maxlen=MAX_SEQUENCE_LEN, padding='pre')
+    padded = pad_sequences([token_list], maxlen=MAX_SEQUENCE_LEN, padding="pre")
     probs = model.predict(padded, verbose=0)[0]
 
     top_indices = probs.argsort()[-top_k:][::-1]
@@ -45,7 +70,6 @@ def predict_next_words(seed_text, top_k=3):
 # -----------------------------
 st.set_page_config(page_title="Next Word Predictor", layout="wide")
 
-# Top-right corner name
 st.markdown(
     """
     <div style="
@@ -61,13 +85,12 @@ st.markdown(
         Ayush Dwivedi
     </div>
     """,
-    unsafe_allow_html=True
+    unsafe_allow_html=True,
 )
 
 st.title("🤔 Next Word Predictor (LSTM)")
 st.markdown("Type a few words, and the model will predict the next words.")
 
-# User input
 user_input = st.text_area("Enter your sentence:", height=100)
 top_k = st.slider("Number of suggestions:", min_value=1, max_value=10, value=3)
 
