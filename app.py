@@ -1,10 +1,35 @@
 import os
 import pickle
+import urllib.request
 import numpy as np
 import streamlit as st
 from tensorflow.keras.models import load_model
 from tensorflow.keras.preprocessing.sequence import pad_sequences
-from tensorflow.keras.initializers import Orthogonal
+
+MODEL_PATH = "next_word_predictor_model.h5"
+MODEL_URL = (
+    "https://github.com/ayushdwivedi0007/NextWordPredictorDeployed/"
+    "releases/download/v1.0/next_word_predictor_model.h5"
+)
+MAX_SEQUENCE_LEN = 98
+
+
+def _download_model_if_needed(dest_path: str, url: str) -> None:
+    if os.path.exists(dest_path) and os.path.getsize(dest_path) > 1_000_000:
+        return
+
+    tmp_path = f"{dest_path}.part"
+    try:
+        urllib.request.urlretrieve(url, tmp_path)
+        if not os.path.exists(tmp_path) or os.path.getsize(tmp_path) < 1_000_000:
+            raise RuntimeError(
+                f"Downloaded model from {url} looks incomplete or missing."
+            )
+        os.replace(tmp_path, dest_path)
+    finally:
+        if os.path.exists(tmp_path):
+            os.remove(tmp_path)
+
 
 # -----------------------------
 # Load model & tokenizer
@@ -14,35 +39,12 @@ def load_assets():
     with open("tokenizer.pkl", "rb") as file:
         tokenizer = pickle.load(file)
 
-    model_path = "next_word_predictor_model.keras"
-    custom_objects = {
-        "Orthogonal": Orthogonal,
-        "OrthogonalInitializer": Orthogonal,
-    }
-
-    try:
-        model = load_model(model_path, compile=False)
-    except Exception:
-        try:
-            model = load_model(
-                model_path,
-                custom_objects=custom_objects,
-                compile=False,
-                safe_mode=False,
-            )
-        except Exception as e:
-            if os.path.exists("model.weights.h5"):
-                # Optional fallback: rebuild architecture if needed and load weights
-                raise RuntimeError(
-                    f"Failed to load {model_path}. Add architecture rebuild for model.weights.h5."
-                ) from e
-            raise
-
+    _download_model_if_needed(MODEL_PATH, MODEL_URL)
+    model = load_model(MODEL_PATH, compile=False)
     return model, tokenizer
 
 
 model, tokenizer = load_assets()
-MAX_SEQUENCE_LEN = 98
 
 # -----------------------------
 # Prediction function
